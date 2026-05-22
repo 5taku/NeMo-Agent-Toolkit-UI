@@ -2,8 +2,8 @@
 // Application Information
 // =============================================================================
 
-const APPLICATION_NAME = 'NeMo Agent Toolkit';
-const APPLICATION_UI_NAME = 'NeMo Agent Toolkit UI';
+const APPLICATION_NAME = 'Multi Agent Admin Console System';
+const APPLICATION_UI_NAME = 'Multi Agent Admin Console System';
 const botHeader = 'Scout Bot';
 
 // =============================================================================
@@ -11,6 +11,8 @@ const botHeader = 'Scout Bot';
 // =============================================================================
 
 const SESSION_COOKIE_NAME = 'nemo-agent-toolkit-session';
+const USER_ID_COOKIE_NAME = 'nemo-agent-toolkit-user-id';
+const USER_ROLE_COOKIE_NAME = 'nemo-agent-toolkit-user-role';
 const MAX_FILE_SIZE_BYTES = 5242880; // 5MB
 
 // =============================================================================
@@ -133,6 +135,8 @@ module.exports = {
   APPLICATION_UI_NAME,
   botHeader,
   SESSION_COOKIE_NAME,
+  USER_ID_COOKIE_NAME,
+  USER_ROLE_COOKIE_NAME,
   MAX_FILE_SIZE_BYTES,
   HTTP_PROXY_PATH,
   WEBSOCKET_PROXY_PATH,

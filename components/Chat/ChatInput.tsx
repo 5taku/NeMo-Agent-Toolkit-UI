@@ -6,33 +6,27 @@ import {
   IconRepeat,
   IconSend,
   IconTrash,
-  IconMicrophone,
-  IconPlayerStopFilled,
 } from '@tabler/icons-react';
 import {
   KeyboardEvent,
   MutableRefObject,
   Ref,
-  useCallback,
   useContext,
   useEffect,
   useRef,
   useState,
 } from 'react';
 import toast from 'react-hot-toast';
-import { useTranslation } from 'next-i18next';
 import { env } from 'next-runtime-env';
+import { useTranslation } from 'next-i18next';
 
 import { appConfig } from '@/utils/app/const';
 import { loadContentFile } from '@/utils/app/content';
-import { compressImage, getWorkflowName } from '@/utils/app/helper';
-import { Message } from '@/types/chat';
 import HomeContext from '@/pages/api/home/home.context';
+import { compressImage } from '@/utils/app/helper';
+import { Message } from '@/types/chat';
 
-import {
-  PromptSuggestions,
-  type PromptSuggestionsData,
-} from './PromptSuggestions';
+import { PromptSuggestions, type PromptSuggestionsData } from './PromptSuggestions';
 
 interface Props {
   onSend: (_message: Message) => void;
@@ -59,26 +53,14 @@ export const ChatInput = ({
     state: { selectedConversation, messageIsStreaming },
   } = useContext(HomeContext);
 
-  const workflow = getWorkflowName();
-  const disclaimerMessage =
-    env('NEXT_PUBLIC_NAT_DISCLAIMER_MESSAGE') ||
-    process?.env?.NEXT_PUBLIC_NAT_DISCLAIMER_MESSAGE;
-
-  // todo add the audio file
-  const recordingStartSound = new Audio('audio/recording.wav');
+  const disclaimerMessage = env('NEXT_PUBLIC_NAT_DISCLAIMER_MESSAGE') || process?.env?.NEXT_PUBLIC_NAT_DISCLAIMER_MESSAGE;
 
   const [content, setContent] = useState<string>('');
   const [isTyping, setIsTyping] = useState<boolean>(false);
   const fileInputRef = useRef(null);
   const [inputFile, setInputFile] = useState(null);
-  const [, setInputFileExtension] = useState('');
   const [inputFileContent, setInputFileContent] = useState('');
-  const [, setInputFileContentCompressed] =
-    useState('');
-  const [isRecording, setIsRecording] = useState(false);
-  const recognitionRef = useRef(null);
-  const [promptSuggestions, setPromptSuggestions] =
-    useState<PromptSuggestionsData | null>(null);
+  const [promptSuggestions, setPromptSuggestions] = useState<PromptSuggestionsData | null>(null);
 
   const triggerFileUpload = () => {
     fileInputRef?.current.click();
@@ -86,9 +68,7 @@ export const ChatInput = ({
 
   const handleInputFileDelete = (_e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setInputFile(null);
-    setInputFileExtension('');
     setInputFileContent('');
-    setInputFileContentCompressed('');
   };
 
   const handleFileChange = (e: { target: { files: any[]; value: null } }) => {
@@ -116,12 +96,6 @@ export const ChatInput = ({
       return;
     }
 
-    // stop recognition if it's running
-    if (isRecording) {
-      recognitionRef.current.stop();
-      setIsRecording(false);
-    }
-
     if (!content.trim() && !inputFile && !inputFileContent) {
       toast.error(t('Please enter a message'));
       return;
@@ -140,16 +114,12 @@ export const ChatInput = ({
       });
       setContent('');
       setInputFile(null);
-      setInputFileExtension('');
       setInputFileContent('');
-      setInputFileContentCompressed('');
     } else {
       onSend({ role: 'user', content });
       setContent('');
       setInputFile(null);
-      setInputFileExtension('');
       setInputFileContent('');
-      setInputFileContentCompressed('');
     }
 
     if (window.innerWidth < 640 && textareaRef && textareaRef.current) {
@@ -166,7 +136,7 @@ export const ChatInput = ({
     }
   };
 
-  // Use the passed callback for stop conversation
+      // Use the passed callback for stop conversation
   const handleStopConversation = onStopConversation;
 
   const isMobile = () => {
@@ -209,20 +179,14 @@ export const ChatInput = ({
         file.type,
         true,
         (compressedBase64: string) => {
-          setInputFileContentCompressed(compressedBase64);
-          setInputFileContent(fullBase64String);
+          setInputFileContent(compressedBase64);
           setInputFile(file?.name);
-          const extension = file.name.split('.').pop() ?? 'jpg';
-          setInputFileExtension(extension.toLowerCase());
         },
       );
     } else {
       // If no compression is needed, use the original image data
       setInputFileContent(fullBase64String);
-      setInputFileContentCompressed(fullBase64String);
       setInputFile(file.name);
-      const extension = file.name.split('.').pop() ?? 'jpg';
-      setInputFileExtension(extension.toLowerCase());
     }
   };
 
@@ -290,42 +254,6 @@ export const ChatInput = ({
     }
   }, [content, textareaRef]);
 
-  const handleSpeechToText = useCallback(() => {
-    if (!recognitionRef.current) {
-      const SpeechRecognition =
-        window?.SpeechRecognition || window?.webkitSpeechRecognition;
-
-      recognitionRef.current = new SpeechRecognition();
-      recognitionRef.current.lang = 'en-US';
-      recognitionRef.current.interimResults = true;
-      recognitionRef.current.continuous = true;
-
-      recognitionRef.current.onresult = (event) => {
-        let currentTranscript = '';
-        for (let i = 0; i < event.results.length; i++) {
-          currentTranscript += event.results[i][0].transcript;
-        }
-        setContent(currentTranscript);
-      };
-
-      recognitionRef.current.onend = () => {
-        if (isRecording) {
-          recognitionRef.current.start();
-        }
-      };
-    }
-
-    if (!isRecording) {
-      // Play sound when recording starts
-      recordingStartSound.play();
-      recognitionRef.current.start();
-      setIsRecording(true);
-    } else {
-      recognitionRef.current.stop();
-      setIsRecording(false);
-    }
-  }, [isRecording]);
-
   const handlePromptSelect = (prompt: string) => {
     setContent(prompt);
     if (textareaRef && textareaRef.current) {
@@ -334,28 +262,17 @@ export const ChatInput = ({
   };
 
   const loadPromptSuggestions = async () => {
-    const customSuggestions = await loadContentFile<PromptSuggestionsData>(
-      'promptSuggestions.json',
-      true,
-    );
+    const customSuggestions = await loadContentFile<PromptSuggestionsData>('promptSuggestions.json', true);
     if (customSuggestions) {
       setPromptSuggestions(customSuggestions);
     }
   };
 
   useEffect(() => {
-    if (
-      env('NEXT_PUBLIC_NAT_PROMPT_SUGGESTIONS_ON') === 'true' ||
-      process?.env?.NEXT_PUBLIC_NAT_PROMPT_SUGGESTIONS_ON === 'true'
-    ) {
+    if (env('NEXT_PUBLIC_NAT_PROMPT_SUGGESTIONS_ON') === 'true' ||
+        process?.env?.NEXT_PUBLIC_NAT_PROMPT_SUGGESTIONS_ON === 'true') {
       loadPromptSuggestions();
     }
-
-    return () => {
-      if (recognitionRef.current) {
-        recognitionRef.current.stop();
-      }
-    };
   }, []);
 
   return (
@@ -389,9 +306,7 @@ export const ChatInput = ({
         <div className="relative mx-2 flex w-full flex-grow flex-col rounded-md border border-black/10 bg-white shadow-[0_0_10px_rgba(0,0,0,0.10)] dark:border-gray-900/50 dark:bg-[#40414F] dark:text-white dark:shadow-[0_0_15px_rgba(0,0,0,0.10)] sm:mx-4">
           <textarea
             ref={textareaRef}
-            className={`m-0 w-full resize-none border-0 sm:p-3 sm:pl-8 bg-transparent p-0 py-2 pr-8 ${
-              promptSuggestions ? 'pl-20 md:pl-20' : 'pl-10 md:pl-10'
-            } text-black dark:bg-transparent dark:text-white md:py-3 outline-none`}
+            className={`m-0 w-full resize-none border-0 sm:p-3 sm:pl-8 bg-transparent p-0 py-2 pr-8 ${promptSuggestions ? 'pl-20 md:pl-20' : 'pl-10 md:pl-10'} text-black dark:bg-transparent dark:text-white md:py-3 outline-none`}
             style={{
               resize: 'none',
               bottom: `${textareaRef?.current?.scrollHeight}px`,
@@ -403,13 +318,7 @@ export const ChatInput = ({
                   : 'hidden'
               }`,
             }}
-            placeholder={
-              isRecording
-                ? 'Listening...'
-                : env('NEXT_PUBLIC_NAT_INPUT_PLACEHOLDER') ||
-                  process?.env?.NEXT_PUBLIC_NAT_INPUT_PLACEHOLDER ||
-                  `Unlock ${workflow} knowledge and expertise`
-            }
+            placeholder=""
             value={content}
             rows={1}
             onCompositionStart={() => setIsTyping(true)}
@@ -457,24 +366,6 @@ export const ChatInput = ({
               />
             </>
           )}
-          <button
-            onClick={handleSpeechToText}
-            className={`absolute left-2 top-2 rounded-sm p-[5px] text-neutral-800 opacity-60 dark:bg-opacity-50 dark:text-neutral-100 ${
-              messageIsStreaming
-                ? 'text-neutral-400' // Disable hover and change color when streaming
-                : 'hover:text-[#76b900] dark:hover:text-neutral-200' // Normal hover effect
-            }`}
-            disabled={messageIsStreaming}
-          >
-            {isRecording ? (
-              <IconPlayerStopFilled
-                size={18}
-                className="text-red-500 animate-blink"
-              />
-            ) : (
-              <IconMicrophone size={18} />
-            )}
-          </button>
 
           {promptSuggestions && (
             <PromptSuggestions

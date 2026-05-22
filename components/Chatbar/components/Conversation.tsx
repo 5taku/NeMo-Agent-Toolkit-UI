@@ -30,7 +30,8 @@ export const ConversationComponent = ({ conversation }: Props) => {
     handleUpdateConversation,
   } = useContext(HomeContext);
 
-  const { handleDeleteConversation } = useContext(ChatbarContext);
+  const { handleDeleteConversation, handleEnterChat } =
+    useContext(ChatbarContext);
 
   const [isDeleting, setIsDeleting] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
@@ -121,7 +122,10 @@ export const ConversationComponent = ({ conversation }: Props) => {
               ? 'bg-[#343541]/90'
               : ''
           }`}
-          onClick={() => handleSelectConversation(conversation)}
+          onClick={() => {
+            handleEnterChat();
+            handleSelectConversation(conversation);
+          }}
           disabled={messageIsStreaming}
           draggable="true"
           onDragStart={(e) => handleDragStart(e, conversation)}

@@ -1,5 +1,12 @@
 const { configureRuntimeEnv } = require('next-runtime-env/build/configure');
 
+if (
+  process.env.AUTO_LOGIN_RESTORE !== undefined &&
+  process.env.NEXT_PUBLIC_AUTO_LOGIN_RESTORE === undefined
+) {
+  process.env.NEXT_PUBLIC_AUTO_LOGIN_RESTORE = process.env.AUTO_LOGIN_RESTORE;
+}
+
 const nextConfig = {
   env: {
     ...configureRuntimeEnv(),

@@ -25,10 +25,10 @@ WORKDIR /app
 # Disable telemetry during the build.
 ENV NEXT_TELEMETRY_DISABLED=1
 
-ARG NEXT_PUBLIC_NAT_WORKFLOW="NeMo Agent Toolkit"
-ARG NEXT_PUBLIC_NAT_GREETING_TITLE="Hi, I'm NeMo Agent Toolkit"
+ARG NEXT_PUBLIC_NAT_WORKFLOW="Multi Agent Admin Console System"
+ARG AUTO_LOGIN_RESTORE="true"
+ARG NEXT_PUBLIC_NAT_GREETING_TITLE="Hi, I'm Multi Agent Admin Console System"
 ARG NEXT_PUBLIC_NAT_GREETING_SUBTITLE="How can I assist you today?"
-ARG NEXT_PUBLIC_NAT_INPUT_PLACEHOLDER="Unlock NeMo Agent Toolkit knowledge and expertise"
 ARG NEXT_PUBLIC_NAT_DISCLAIMER_MESSAGE="AI can make mistakes. Please verify the results before making decisions based on them."
 ARG NEXT_PUBLIC_NAT_WELCOME_MESSAGE_ON="false"
 ARG NEXT_PUBLIC_NAT_PROMPT_SUGGESTIONS_ON="false"

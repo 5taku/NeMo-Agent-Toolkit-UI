@@ -1,25 +1,36 @@
+import { v4 as uuidv4 } from 'uuid';
 import { useContext, useEffect } from 'react';
 import { useTranslation } from 'next-i18next';
-import { v4 as uuidv4 } from 'uuid';
 
+import type { MenuKey } from '@/components/AppNavigation/appMenu';
+import HomeContext from '@/pages/api/home/home.context';
+import type { SimpleUserRole } from '@/utils/auth/simpleAuth';
 import { useCreateReducer } from '@/hooks/useCreateReducer';
 import { saveConversation, saveConversations } from '@/utils/app/conversation';
 import { saveFolders } from '@/utils/app/folders';
 import { exportData, importData } from '@/utils/app/importExport';
 import { Conversation } from '@/types/chat';
 import { LatestExportFormat, SupportedExportFormats } from '@/types/export';
-import HomeContext from '@/pages/api/home/home.context';
 
 import Sidebar from '../Sidebar';
 
-import { ChatFolders } from './components/ChatFolders';
-import { ChatbarSettings } from './components/ChatbarSettings';
 import { Conversations } from './components/Conversations';
+import { ChatbarSettings } from './components/ChatbarSettings';
+import { ChatFolders } from './components/ChatFolders';
 import ChatbarContext from './Chatbar.context';
 import { ChatbarInitialState, initialState } from './Chatbar.state';
 
-
-export const Chatbar = () => {
+export const Chatbar = ({
+  role,
+  activeMenuKey,
+  onAppMenuSelect,
+  onEnterChat,
+}: {
+  role: SimpleUserRole;
+  activeMenuKey: MenuKey | null;
+  onAppMenuSelect: (_key: MenuKey) => void;
+  onEnterChat: () => void;
+}) => {
   const { t } = useTranslation('sidebar');
 
   const chatBarContextValue = useCreateReducer<ChatbarInitialState>({
@@ -114,6 +125,11 @@ export const Chatbar = () => {
     sessionStorage.setItem('showChatbar', JSON.stringify(!showChatbar));
   };
 
+  const handleCreateChatItem = () => {
+    onEnterChat();
+    handleNewConversation();
+  };
+
   const handleDrop = (e: any) => {
     if (e.dataTransfer) {
       const conversation = JSON.parse(e.dataTransfer.getData('conversation'));
@@ -126,7 +142,7 @@ export const Chatbar = () => {
   useEffect(() => {
     // Filter out homepage conversations that haven't had their first message sent
     const visibleConversations = conversations.filter(
-      (conversation) => !conversation.isHomepageConversation,
+      (conversation) => !conversation.isHomepageConversation
     );
 
     if (searchTerm) {
@@ -152,6 +168,7 @@ export const Chatbar = () => {
     <ChatbarContext.Provider
       value={{
         ...chatBarContextValue,
+        handleEnterChat: onEnterChat,
         handleDeleteConversation,
         handleClearConversations,
         handleImportConversations,
@@ -170,10 +187,16 @@ export const Chatbar = () => {
           chatDispatch({ field: 'searchTerm', value: searchTerm })
         }
         toggleOpen={handleToggleChatbar}
-        handleCreateItem={handleNewConversation}
+        handleCreateItem={handleCreateChatItem}
         handleCreateFolder={() => handleCreateFolder(t('New folder'), 'chat')}
         handleDrop={handleDrop}
-        footerComponent={<ChatbarSettings />}
+        footerComponent={
+          <ChatbarSettings
+            role={role}
+            activeMenuKey={activeMenuKey}
+            onAppMenuSelect={onAppMenuSelect}
+          />
+        }
       />
     </ChatbarContext.Provider>
   );

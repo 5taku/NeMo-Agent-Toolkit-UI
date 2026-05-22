@@ -13,18 +13,23 @@ import React, { useContext, useState, useRef, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { env } from 'next-runtime-env';
 
-import { loadContentFile } from '@/utils/app/content';
 import { getWorkflowName } from '@/utils/app/helper';
-import HomeContext from '@/pages/api/home/home.context';
+import { loadContentFile } from '@/utils/app/content';
 import { useTheme } from '@/contexts/ThemeContext';
+import HomeContext from '@/pages/api/home/home.context';
 
 import { DataStreamControls } from './DataStreamControls';
 
 interface Props {
   webSocketModeRef?: React.MutableRefObject<boolean>;
+  authSession?: {
+    role: string;
+    userId: string;
+  };
+  onLogout?: () => void;
 }
 
-export const ChatHeader = ({ webSocketModeRef }: Props) => {
+export const ChatHeader = ({ webSocketModeRef, authSession, onLogout }: Props) => {
   const [welcomeContent, setWelcomeContent] = useState<string>('');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(
@@ -51,7 +56,6 @@ export const ChatHeader = ({ webSocketModeRef }: Props) => {
   const { lightMode, setLightMode } = useTheme();
 
   const handleLogin = () => {
-    console.log('Login clicked');
     setIsMenuOpen(false);
   };
 
@@ -61,8 +65,8 @@ export const ChatHeader = ({ webSocketModeRef }: Props) => {
       if (welcomeMarkdown) {
         setWelcomeContent(welcomeMarkdown);
       }
-    } catch (error) {
-      console.error('Failed to load content:', error);
+    } catch {
+      setWelcomeContent('');
     }
   };
 
@@ -74,10 +78,10 @@ export const ChatHeader = ({ webSocketModeRef }: Props) => {
     };
 
     // Load welcome content if enabled
-    const welcomeEnabled =
+    const welcomeEnabled = 
       env('NEXT_PUBLIC_NAT_WELCOME_MESSAGE_ON') === 'true' ||
       process?.env?.NEXT_PUBLIC_NAT_WELCOME_MESSAGE_ON === 'true';
-
+    
     if (welcomeEnabled) {
       loadWelcomeContent();
     }
@@ -88,10 +92,11 @@ export const ChatHeader = ({ webSocketModeRef }: Props) => {
 
   return (
     <div
-      className={`top-0 z-10 flex justify-center items-center h-12 ${selectedConversation?.messages?.length === 0
+      className={`top-0 z-10 flex justify-center items-center h-12 ${
+        selectedConversation?.messages?.length === 0
           ? 'bg-none'
           : 'bg-[#76b900] sticky'
-        }  py-2 px-4 text-sm text-white dark:border-none dark:bg-black dark:text-neutral-200`}
+      }  py-2 px-4 text-sm text-white dark:border-none dark:bg-black dark:text-neutral-200`}
     >
       {selectedConversation?.messages?.length > 0 ? (
         <div
@@ -102,14 +107,10 @@ export const ChatHeader = ({ webSocketModeRef }: Props) => {
       ) : (
         <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 mx-auto flex flex-col space-y-5 md:space-y-10 px-3 pt-5 md:pt-12 sm:max-w-[600px] text-center">
           <div className="text-3xl font-semibold text-gray-800 dark:text-white">
-            {env('NEXT_PUBLIC_NAT_GREETING_TITLE') ||
-              process?.env?.NEXT_PUBLIC_NAT_GREETING_TITLE ||
-              `Hi, I'm ${workflow}`}
+            Multi agent Admin Console System
           </div>
           <div className="text-lg text-gray-600 dark:text-gray-400">
-            {env('NEXT_PUBLIC_NAT_GREETING_SUBTITLE') ||
-              process?.env?.NEXT_PUBLIC_NAT_GREETING_SUBTITLE ||
-              'How can I assist you today?'}
+            원하시는 작업을 입력해 주세요.
           </div>
           {welcomeContent && (
             <div className="text-sm text-left text-gray-600 dark:text-gray-300 prose prose-sm dark:prose-invert max-w-none bg-gray-100 dark:bg-gray-800 rounded-lg p-5">
@@ -121,11 +122,13 @@ export const ChatHeader = ({ webSocketModeRef }: Props) => {
 
       {/* Collapsible Menu */}
       <div
-        className={`fixed right-0 top-0 h-12 flex items-center transition-all duration-300 ${isExpanded ? 'mr-2' : 'mr-2'
-          } ${selectedConversation?.messages?.length === 0
+        className={`fixed right-0 top-0 h-12 flex items-center transition-all duration-300 ${
+          isExpanded ? 'mr-2' : 'mr-2'
+        } ${
+          selectedConversation?.messages?.length === 0
             ? 'bg-none'
             : 'bg-[#76b900] dark:bg-black'
-          }`}
+        }`}
       >
         <button
           onClick={() => {
@@ -141,8 +144,9 @@ export const ChatHeader = ({ webSocketModeRef }: Props) => {
         </button>
 
         <div
-          className={`flex sm: gap-1 md:gap-4 overflow-hidden transition-all duration-300 ${isExpanded ? 'w-auto opacity-100' : 'w-0 opacity-0'
-            }`}
+          className={`flex sm: gap-1 md:gap-4 overflow-hidden transition-all duration-300 ${
+            isExpanded ? 'w-auto opacity-100' : 'w-0 opacity-0'
+          }`}
         >
           {/* Chat History Toggle */}
           <div className="flex items-center gap-2 whitespace-nowrap">
@@ -157,12 +161,14 @@ export const ChatHeader = ({ webSocketModeRef }: Props) => {
                     value: !chatHistory,
                   });
                 }}
-                className={`relative inline-flex h-5 w-10 items-center cursor-pointer rounded-full transition-colors duration-300 ease-in-out ${chatHistory ? 'bg-black dark:bg-[#76b900]' : 'bg-gray-200'
-                  }`}
+                className={`relative inline-flex h-5 w-10 items-center cursor-pointer rounded-full transition-colors duration-300 ease-in-out ${
+                  chatHistory ? 'bg-black dark:bg-[#76b900]' : 'bg-gray-200'
+                }`}
               >
                 <span
-                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform duration-300 ease-in-out ${chatHistory ? 'translate-x-6' : 'translate-x-0'
-                    }`}
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform duration-300 ease-in-out ${
+                    chatHistory ? 'translate-x-6' : 'translate-x-0'
+                  }`}
                 />
               </div>
             </label>
@@ -197,12 +203,16 @@ export const ChatHeader = ({ webSocketModeRef }: Props) => {
                     value: newWebSocketMode,
                   });
                 }}
-                className={`relative inline-flex h-5 w-10 items-center cursor-pointer rounded-full transition-colors duration-300 ease-in-out ${webSocketMode ? 'bg-black dark:bg-[#76b900]' : 'bg-gray-200'
-                  }`}
+                className={`relative inline-flex h-5 w-10 items-center cursor-pointer rounded-full transition-colors duration-300 ease-in-out ${
+                  webSocketMode
+                    ? 'bg-black dark:bg-[#76b900]'
+                    : 'bg-gray-200'
+                }`}
               >
                 <span
-                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform duration-300 ease-in-out ${webSocketMode ? 'translate-x-6' : 'translate-x-0'
-                    }`}
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform duration-300 ease-in-out ${
+                    webSocketMode ? 'translate-x-6' : 'translate-x-0'
+                  }`}
                 />
               </div>
             </label>
@@ -217,7 +227,9 @@ export const ChatHeader = ({ webSocketModeRef }: Props) => {
               entries from different data streams are added to a database. Note: this frontend
               component does not track database updates directly; it simply offers a UI element for
               users to observe the process. */}
-          {enableStreamingRagVizOptions && <DataStreamControls />}
+          {enableStreamingRagVizOptions && (
+            <DataStreamControls />
+          )}
 
           {/* Theme Toggle Button */}
           <div className="flex items-center dark:text-white text-black transition-colors duration-300">
@@ -236,20 +248,53 @@ export const ChatHeader = ({ webSocketModeRef }: Props) => {
             </button>
           </div>
 
-          {/* User Icon with Dropdown Menu */}
-          <div className="relative" ref={menuRef}>
+          {/* User Area */}
+          <div className="relative flex items-center gap-2" ref={menuRef}>
             <button
-              onClick={() => setIsMenuOpen(!isMenuOpen)}
-              className="flex items-center dark:text-white text-black cursor-pointer"
+              onClick={() => {
+                if (!authSession) {
+                  setIsMenuOpen(!isMenuOpen);
+                }
+              }}
+              className={`flex items-center dark:text-white text-black ${
+                authSession ? 'cursor-default' : 'cursor-pointer'
+              }`}
+              type="button"
             >
               <IconUserFilled size={20} />
             </button>
-            {isMenuOpen && (
+
+            {authSession ? (
+              <div className="flex items-center gap-2 rounded-full border border-white/10 bg-black/50 px-3 py-1.5 text-xs text-zinc-100 backdrop-blur dark:border-white/10 dark:bg-white/5">
+                <span
+                  className={`rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] ${
+                    authSession.role === 'admin'
+                      ? 'bg-amber-300/20 text-amber-100'
+                      : 'bg-emerald-400/20 text-emerald-100'
+                  }`}
+                >
+                  {authSession.role}
+                </span>
+                <span className="max-w-[84px] truncate font-medium text-black dark:text-white">
+                  {authSession.userId}
+                </span>
+                <button
+                  className="rounded-full border border-white/10 px-2 py-1 text-black transition hover:border-emerald-400 hover:text-emerald-700 dark:text-zinc-100 dark:hover:text-emerald-300"
+                  onClick={onLogout}
+                  type="button"
+                >
+                  Logout
+                </button>
+              </div>
+            ) : null}
+
+            {!authSession && isMenuOpen && (
               <div className="absolute right-0 mt-2 px-2 w-auto rounded-md shadow-lg bg-white dark:bg-gray-800 ring-1 ring-black ring-opacity-5">
                 <div className="py-1">
                   <button
                     onClick={handleLogin}
                     className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+                    type="button"
                   >
                     Login
                   </button>

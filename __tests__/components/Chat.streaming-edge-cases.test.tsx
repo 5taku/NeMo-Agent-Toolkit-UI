@@ -572,6 +572,36 @@ data: {"value": "another valid"}
       expect(extractedObservabilityTraceId).toBe('trace-abc-123');
     });
 
+    test('extracts raw observability_trace lines from stream', () => {
+      let chunkValue =
+        'Response text\nobservability_trace: {"observability_trace_id":"trace-raw-123"}\n';
+      let extractedObservabilityTraceId: string | undefined = undefined;
+
+      const rawObservabilityTraceMatches =
+        chunkValue.match(
+          /observability_trace:\s*(\{[\s\S]*?\})(?:\r?\n|$)/g
+        ) || [];
+
+      for (const match of rawObservabilityTraceMatches) {
+        const rawTracePayload = match.replace(/^observability_trace:\s*/, '').trim();
+        const parsedTracePayload = JSON.parse(rawTracePayload);
+        const idString = parsedTracePayload?.observability_trace_id?.trim?.();
+        if (idString && !extractedObservabilityTraceId) {
+          extractedObservabilityTraceId = idString;
+        }
+      }
+
+      if (rawObservabilityTraceMatches.length > 0) {
+        chunkValue = chunkValue.replace(
+          /observability_trace:\s*(\{[\s\S]*?\})(?:\r?\n|$)/g,
+          ''
+        );
+      }
+
+      expect(extractedObservabilityTraceId).toBe('trace-raw-123');
+      expect(chunkValue).toBe('Response text\n');
+    });
+
     /**
      * Description: Verifies that incomplete trace ID tags are handled without breaking processing
      * Success: Incomplete tags are buffered appropriately, processing continues when complete

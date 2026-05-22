@@ -10,6 +10,8 @@ export const botHeader: string;
 // Security & Session
 // =============================================================================
 export const SESSION_COOKIE_NAME: string;
+export const USER_ID_COOKIE_NAME: string;
+export const USER_ROLE_COOKIE_NAME: string;
 export const MAX_FILE_SIZE_BYTES: number;
 
 // =============================================================================

@@ -59,6 +59,30 @@ function processObservabilityTrace(line, res) {
   }
 }
 
+function encodeTokenUsageHeader(value) {
+  if (!value || typeof value !== 'object') {
+    return undefined;
+  }
+
+  const promptTokens = Number(value.prompt_tokens ?? value.promptTokens ?? 0);
+  const completionTokens = Number(value.completion_tokens ?? value.completionTokens ?? 0);
+  const totalTokens = Number(
+    value.total_tokens ?? value.totalTokens ?? promptTokens + completionTokens,
+  );
+
+  if (!Number.isFinite(promptTokens) || !Number.isFinite(completionTokens) || !Number.isFinite(totalTokens)) {
+    return undefined;
+  }
+
+  return encodeURIComponent(
+    JSON.stringify({
+      promptTokens,
+      completionTokens,
+      totalTokens,
+    }),
+  );
+}
+
 /**
  * Processes common line types shared between chat and generate streams
  * @param {string} line - The line to process
@@ -192,8 +216,12 @@ async function processChat(backendRes, res) {
       parsed?.message ||
       parsed?.answer ||
       parsed?.value;
+    const tokenUsageHeader = encodeTokenUsageHeader(parsed?.usage);
+    const headersWithUsage = tokenUsageHeader
+      ? { ...responseHeaders, 'X-Token-Usage': tokenUsageHeader }
+      : responseHeaders;
 
-    res.writeHead(200, responseHeaders);
+    res.writeHead(200, headersWithUsage);
     res.end(typeof content === 'string' ? content : JSON.stringify(content));
   } catch (_e) {
     res.writeHead(200, responseHeaders);
@@ -275,6 +303,14 @@ async function processGenerate(backendRes, res) {
   }
 
   const data = await backendRes.text();
+  let tokenUsageHeader;
+
+  try {
+    const parsed = JSON.parse(data);
+    tokenUsageHeader = encodeTokenUsageHeader(parsed?.usage);
+  } catch (e) {
+    tokenUsageHeader = undefined;
+  }
 
   // Construct response headers
   const observabilityTraceId = backendRes.headers.get('observability-trace-id');
@@ -286,8 +322,11 @@ async function processGenerate(backendRes, res) {
       ? { 'Observability-Trace-Id': observabilityTraceId }
       : {}),
   };
+  const headersWithUsage = tokenUsageHeader
+    ? { ...responseHeaders, 'X-Token-Usage': tokenUsageHeader }
+    : responseHeaders;
 
-  res.writeHead(200, responseHeaders);
+  res.writeHead(200, headersWithUsage);
   res.end(data);
 }
 

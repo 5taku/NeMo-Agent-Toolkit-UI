@@ -1,3 +1,11 @@
+export interface MessageTokenUsage {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  isEstimated?: boolean;
+  projectName?: string;
+}
+
 export interface Message {
   id?: string;
   role: Role;
@@ -8,6 +16,7 @@ export interface Message {
   timestamp?: number;
   parentId?: string;
   observabilityTraceId?: string;
+  tokenUsage?: MessageTokenUsage;
 }
 
 export type Role = 'assistant' | 'user' | 'agent' | 'system';

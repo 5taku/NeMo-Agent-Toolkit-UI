@@ -3,24 +3,24 @@
 require('dotenv').config();
 
 const http = require('http');
-const url = require('url');
 const querystring = require('querystring');
+const url = require('url');
 
-/* eslint-disable import/order */
-const httpProxy = require('http-proxy');
 const { detectPort } = require('detect-port');
-const constants = require('../constants');
-/* eslint-enable import/order */
+const httpProxy = require('http-proxy');
 
 const {
+  CORS_HEADERS,
+  CORS_METHODS,
+  CORS_ORIGIN,
+  HTTP_METHOD_OPTIONS,
   HTTP_PROXY_PATH,
   WEBSOCKET_PROXY_PATH,
   WEBSOCKET_BACKEND_PATH,
   CORE_ROUTES,
   EXTENDED_ROUTES,
   EXTENDED_BACKEND_TARGETS,
-} = constants;
-
+} = require('../constants');
 // SSRF validation
 const {
   validateProxyHttpPath,
@@ -35,6 +35,10 @@ const {
   processGenerate,
   processCaRag,
 } = require('./response-processors');
+const {
+  buildUpstreamHeaders,
+  applyIdentityHeadersToProxyRequest,
+} = require('./identity');
 
 // --- Configuration ---
 const NAT_BACKEND_URL = process.env.NAT_BACKEND_URL;
@@ -68,13 +72,20 @@ const UPSTREAM_WS_ORIGIN = `${UPSTREAM_WS_SCHEME}://${upstream.host}`;
 
 // Gateway and Next.js configuration
 const GATEWAY_PORT = parseInt(process.env.PORT || '3000', 10);
+const GATEWAY_HOST = process.env.HOST || '127.0.0.1';
 const NEXT_DEV_TARGET =
   process.env.NEXT_INTERNAL_URL || 'http://localhost:3099';
+const NEXTJS_API_PREFIXES = [
+  '/api/agent-management/',
+  '/api/observability/',
+  '/api/llm-management/',
+  '/api/monitoring/',
+];
 
 // Validate NEXT_INTERNAL_URL format
 try {
   new URL(NEXT_DEV_TARGET);
-} catch (_err) {
+} catch {
   console.error('ERROR: Invalid NEXT_INTERNAL_URL format:', NEXT_DEV_TARGET);
   console.error(
     'Expected format: http://hostname:port or https://hostname:port',
@@ -134,8 +145,12 @@ backendProxy.on('error', (err, req, res) => {
 
 // Add CORS headers to backend responses
 backendProxy.on('proxyRes', (proxyRes, req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', constants.CORS_ORIGIN);
+  res.setHeader('Access-Control-Allow-Origin', CORS_ORIGIN);
   res.setHeader('Access-Control-Allow-Credentials', 'true');
+});
+
+backendProxy.on('proxyReq', (proxyReq, req) => {
+  applyIdentityHeadersToProxyRequest(proxyReq, req.headers.cookie);
 });
 
 // Forward headers for backend WebSocket (including custom headers from _ws_headers)
@@ -157,6 +172,7 @@ backendProxy.on('proxyReqWs', (proxyReq, req) => {
       }
     }
   }
+  applyIdentityHeadersToProxyRequest(proxyReq, req.headers.cookie);
 });
 
 // WebSocket keep-alive
@@ -185,13 +201,25 @@ const server = http.createServer(async (req, res) => {
   const parsedUrl = url.parse(req.url);
   const pathname = parsedUrl.pathname || '/';
 
+  if (
+    NEXTJS_API_PREFIXES.some(
+      (prefix) => pathname === prefix.slice(0, -1) || pathname.startsWith(prefix),
+    )
+  ) {
+    nextProxy.web(req, res, {
+      target: NEXT_DEV_TARGET,
+      changeOrigin: false,
+    });
+    return;
+  }
+
   // Route 1: Backend API (under HTTP_PROXY_PATH)
   if (pathname.startsWith(HTTP_PROXY_PATH + '/')) {
     // CORS preflight
-    if (req.method === constants.HTTP_METHOD_OPTIONS) {
-      res.setHeader('Access-Control-Allow-Origin', constants.CORS_ORIGIN);
-      res.setHeader('Access-Control-Allow-Methods', constants.CORS_METHODS);
-      res.setHeader('Access-Control-Allow-Headers', constants.CORS_HEADERS);
+    if (req.method === HTTP_METHOD_OPTIONS) {
+      res.setHeader('Access-Control-Allow-Origin', CORS_ORIGIN);
+      res.setHeader('Access-Control-Allow-Methods', CORS_METHODS);
+      res.setHeader('Access-Control-Allow-Headers', CORS_HEADERS);
       res.setHeader('Access-Control-Allow-Credentials', 'true');
       res.writeHead(204);
       return res.end();
@@ -233,7 +261,7 @@ const server = http.createServer(async (req, res) => {
         // Forward request to backend
         const backendRes = await fetch(targetUrl, {
           method: req.method,
-          headers: req.headers,
+          headers: buildUpstreamHeaders(req.headers),
           body,
         });
 
@@ -262,13 +290,19 @@ const server = http.createServer(async (req, res) => {
 
           const initRes = await fetch(initUrl, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: buildUpstreamHeaders({
+              'Content-Type': 'application/json',
+              cookie: req.headers.cookie,
+            }),
             body: JSON.stringify({ uuid: RAG_UUID }),
           });
 
           if (!initRes.ok) {
             const detail = await initRes.text();
-            console.error(`[CA RAG] /init failed (${initRes.status}):`, detail);
+            console.error(
+              `[CA RAG] /init failed (${initRes.status}):`,
+              detail,
+            );
             if (!res.headersSent) {
               res.writeHead(initRes.status, {
                 'Content-Type': 'application/json',
@@ -361,18 +395,12 @@ server.on('upgrade', (req, socket, head) => {
 
     if (parsedUrl.query && parsedUrl.query._ws_headers) {
       try {
-        const raw = Buffer.from(parsedUrl.query._ws_headers, 'base64').toString(
-          'utf8',
-        );
+        const raw = Buffer.from(parsedUrl.query._ws_headers, 'base64').toString('utf8');
         const headers = JSON.parse(raw);
-        if (
-          typeof headers === 'object' &&
-          headers !== null &&
-          !Array.isArray(headers)
-        ) {
+        if (typeof headers === 'object' && headers !== null && !Array.isArray(headers)) {
           req._wsCustomHeaders = headers;
         }
-      } catch (_e) {
+      } catch {
         // Ignore invalid _ws_headers
       }
       delete parsedUrl.query._ws_headers;
@@ -427,7 +455,7 @@ server.headersTimeout = 65_000;
 server.requestTimeout = 0;
 
 // --- Start Server ---
-detectPort(GATEWAY_PORT)
+detectPort(GATEWAY_PORT, GATEWAY_HOST)
   .then((availablePort) => {
     const port = availablePort;
     if (port !== GATEWAY_PORT) {
@@ -438,7 +466,7 @@ detectPort(GATEWAY_PORT)
       );
     }
 
-    server.listen(port, () => {
+    server.listen(port, GATEWAY_HOST, () => {
       console.log('\n' + '='.repeat(65));
       console.log('');
       console.log(' NeMo Agent Toolkit UI is ready!');
